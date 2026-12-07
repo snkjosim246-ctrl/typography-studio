@@ -1139,6 +1139,14 @@ async function applyDesign(treat, opts){
     const specWins = new Set();
     if(opts.spec && opts.spec.color) specWins.add("color");
     if(opts.spec && (opts.spec.color || opts.spec.accent)) specWins.add("shadowColor");
+    /* When the prompt NAMES A DIFFERENT treatment, that treatment's defining
+       traits (font, weight, arch, effect, case, size) must win over the
+       preserved edits — otherwise "bold poster" renders in the previous
+       design's serif font on its arch and the named style never appears.
+       Same-treatment refines keep every preserved edit, as before. */
+    const treatChanged = state.treatment && treat !== state.treatment;
+    const TREAT_KEYS = new Set(["fam", "weight", "arch", "effect", "upper", "size", "x", "y"]);
+    if(treatChanged) for(const k of TREAT_KEYS) specWins.add(k);
     for(const l of layers) if(edits[l.id]){
       const e = {};
       for(const k of Object.keys(edits[l.id])) if(!specWins.has(k)) e[k] = edits[l.id][k];
@@ -1359,16 +1367,20 @@ function parsePrompt(raw){
   const shadeAdj = (hex, kind) => {
     const { r, g, b } = hexToRgb(hex); const R = r/255, G = g/255, B = b/255;
     const mx = Math.max(R, G, B), mn = Math.min(R, G, B); let h = 0, s = 0; const l = (mx + mn)/2;
-    if(mx !== mn){ const d = mx - mn; s = l > 0.5 ? d/(2 - mx - mn) : d/(mx - mn); if(mx === R) h = ((G - B)/d + (G < B ? 6 : 0)); else if(mx === G) h = (B - R)/d + 2; else h = (R - G)/d + 4; h *= 60; }
+    if(mx !== mn){ const d = mx - mn; s = l > 0.5 ? d/(2 - mx - mn) : d/(mx + mn); if(mx === R) h = ((G - B)/d + (G < B ? 6 : 0)); else if(mx === G) h = (B - R)/d + 2; else h = (R - G)/d + 4; h *= 60; }
     let nl = l, ns = s;
     /* lifts/drops scale with the distance left to travel, so an already
        light colour ("light cream") is not blown out to pure white and an
-       already dark one is not crushed to black */
+       already dark one is not crushed to black. NOTE: the saturation
+       denominator for l<=0.5 is (mx+mn) — d/(mx-mn) is always 1 and turned
+       every deep/dark shade into a pure neon hue ("deep green" -> #00b824). */
     if(kind === "dark" || kind === "deep") nl = l - 0.16 * l;
-    else if(kind === "light" || kind === "pale") nl = l + 0.18 * (1 - l);
+    else if(kind === "light") nl = l + 0.18 * (1 - l);
+    else if(kind === "pale"){ nl = l + 0.24 * (1 - l); ns = s * 0.68; }
     else if(kind === "pastel"){ nl = l + 0.16 * (1 - l); ns = s * 0.62; }
     else if(kind === "soft"){ nl = l + 0.08; ns = s * 0.85; }
     else if(kind === "bright"){ nl = l + 0.06; ns = Math.min(1, s * 1.18); }
+    else if(kind === "vivid"){ nl = l + 0.05 * (1 - l); ns = Math.min(1, s * 1.32); }
     nl = Math.max(0, Math.min(1, nl));
     const c = (1 - Math.abs(2*nl - 1)) * ns, x = c * (1 - Math.abs(((h/60)%2) - 1)), mm2 = nl - c/2;
     let r2, g2, b2; if(h < 60){ r2 = c; g2 = x; b2 = 0; } else if(h < 120){ r2 = x; g2 = c; b2 = 0; } else if(h < 180){ r2 = 0; g2 = c; b2 = x; } else if(h < 240){ r2 = 0; g2 = x; b2 = c; } else if(h < 300){ r2 = x; g2 = 0; b2 = c; } else { r2 = c; g2 = 0; b2 = x; }
@@ -1379,7 +1391,7 @@ function parsePrompt(raw){
     const after = work.slice(mt.i + name.length, mt.i + name.length + 14);
     const before = work.slice(Math.max(0, mt.i - 12), mt.i);
     let hexVal = COLOR_WORDS[name];
-    const pm = before.match(/(dark|deep|light|pale|pastel|soft|bright)\s+$/);
+    const pm = before.match(/(dark|deep|light|pale|pastel|soft|bright|vivid)\s+$/);
     if(pm){
       hexVal = shadeAdj(hexVal, pm[1]);
       work = work.slice(0, mt.i - pm[0].length) + " ".repeat(pm[0].length) + work.slice(mt.i);
