@@ -1216,6 +1216,35 @@ function parsePrompt(raw){
       chips.push('Text: "' + main + '"'); cut(tm[0]);
     }
   }
+  // NEGATION pass — "no X / without X / not X / never X": the span is
+  // blanked so nothing inside it can be picked up as a positive instruction
+  // by the passes below (a negated "shadow" must never SELECT the shadow
+  // treatment), and the exclusions are recorded for enforcement at the end.
+  const excludedColors = [], excludedTreats = [];
+  let noBackground = false, noGradient = false, noShadow = false;
+  work = work.replace(/\b(?:no|not|without|never)\b([^,;.]{0,50})/g, (whole, tail) => {
+    const span = " " + tail + " ";
+    if(/\bshadow\b/.test(span)){ noShadow = true; if(!excludedTreats.includes("shadow")) excludedTreats.push("shadow"); }
+    if(/\boutline\b|\boutlined\b/.test(span) && !excludedTreats.includes("outline")) excludedTreats.push("outline");
+    if(/\bgradient\b|\bradial\b|\bvignette\b/.test(span)){ noGradient = true; if(!excludedTreats.includes("gradient")) excludedTreats.push("gradient"); }
+    if(/\bneon\b|\bglow\b/.test(span) && !excludedTreats.includes("neon")) excludedTreats.push("neon");
+    if(/\barch\b|\barched\b|\bcurved\b|\bcurve\b/.test(span) && !excludedTreats.includes("arch")) excludedTreats.push("arch");
+    let spanColors = 0;
+    const hxM = span.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/g);
+    if(hxM) for(const h of hxM){ const nx = normHex(h); if(nx && !excludedColors.includes(nx)){ excludedColors.push(nx); spanColors++; } }
+    for(const name of Object.keys(COLOR_WORDS).sort((a, b) => b.length - a.length)){
+      if(new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(span)){
+        const hx = COLOR_WORDS[name]; if(!excludedColors.includes(hx)){ excludedColors.push(hx); spanColors++; }
+      }
+    }
+    if((/\bbackground\b|\bbg\b/.test(span)) && !spanColors) noBackground = true;
+    return " ";
+  });
+  if(noShadow) chips.push("Excluded: shadow");
+  if(noGradient) chips.push("Excluded: gradient");
+  if(noBackground) chips.push("Excluded: background (transparent)");
+  for(const t of excludedTreats) if(t !== "shadow" && t !== "gradient") chips.push("Excluded: " + t);
+  for(const hx of excludedColors) chips.push("Excluded colour: " + hx);
   // Hex colours — first is text colour unless it follows "background"
   const hexRe = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
   const hexLabelSpans = [];
@@ -1240,12 +1269,12 @@ function parsePrompt(raw){
   for(const [a, b] of hexLabelSpans) work = work.slice(0, a) + " ".repeat(b - a) + work.slice(b);
   work = work.replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi, " ");
   // Shadow depth words — read before the treatment pass eats "shadow".
-  if(/\bdeep shadow\b|\blong shadow\b|\bhard shadow\b/.test(work)){
+  if(!noShadow && /\bdeep shadow\b|\blong shadow\b|\bhard shadow\b/.test(work)){
     shadowDepth = 0.26;
     if(!treatment){ treatment = "shadow3d"; chips.push("Style: " + treatLabel("shadow3d")); }
     chips.push("Deep shadow");
     work = work.replace(/\bdeep shadow\b|\blong shadow\b|\bhard shadow\b/g, " ");
-  } else if(/\bsoft shadow\b|\bshort shadow\b|\bsubtle shadow\b/.test(work)){
+  } else if(!noShadow && /\bsoft shadow\b|\bshort shadow\b|\bsubtle shadow\b/.test(work)){
     shadowDepth = 0.07;
     if(!treatment){ treatment = "shadow3d"; chips.push("Style: " + treatLabel("shadow3d")); }
     chips.push("Soft shadow");
@@ -1265,7 +1294,10 @@ function parsePrompt(raw){
     ["arched", /\barched\b|\bcurved\b|\barc\b|\bcurve\b|\brainbow text\b/],
     ["classic", /\bclassic\b|\belegant\b|\bserif\b/],
   ];
+  const TREAT_EXCL = { shadow:"shadow3d", outline:"outline", neon:"neon", arch:"arched" };
+  const blockedTreats = new Set(excludedTreats.map(t => TREAT_EXCL[t]).filter(Boolean));
   for(const [id, re] of T){
+    if(blockedTreats.has(id)) continue;
     if(re.test(work)){ treatment = id; chips.push("Style: " + treatLabel(id)); work = work.replace(new RegExp(re.source, "g"), " "); break; }
   }
   if(/\barched\b|\bcurved\b|\barc\b|\bcurve\b/.test(work) || /\barch\b/.test(work)){ archWord = true; }
@@ -1321,18 +1353,57 @@ function parsePrompt(raw){
     if(chosen.some(c => mt.i >= c.i && mt.i < c.i + c.name.length)) continue;
     chosen.push(mt);
   }
+  /* shade prefixes: a word right before a colour ("dark purple", "pastel
+     pink", "deep brown") adjusts THAT colour — compound names already in
+     COLOR_WORDS ("dark green") are single matches and are not re-adjusted */
+  const shadeAdj = (hex, kind) => {
+    const { r, g, b } = hexToRgb(hex); const R = r/255, G = g/255, B = b/255;
+    const mx = Math.max(R, G, B), mn = Math.min(R, G, B); let h = 0, s = 0; const l = (mx + mn)/2;
+    if(mx !== mn){ const d = mx - mn; s = l > 0.5 ? d/(2 - mx - mn) : d/(mx - mn); if(mx === R) h = ((G - B)/d + (G < B ? 6 : 0)); else if(mx === G) h = (B - R)/d + 2; else h = (R - G)/d + 4; h *= 60; }
+    let nl = l, ns = s;
+    /* lifts/drops scale with the distance left to travel, so an already
+       light colour ("light cream") is not blown out to pure white and an
+       already dark one is not crushed to black */
+    if(kind === "dark" || kind === "deep") nl = l - 0.16 * l;
+    else if(kind === "light" || kind === "pale") nl = l + 0.18 * (1 - l);
+    else if(kind === "pastel"){ nl = l + 0.16 * (1 - l); ns = s * 0.62; }
+    else if(kind === "soft"){ nl = l + 0.08; ns = s * 0.85; }
+    else if(kind === "bright"){ nl = l + 0.06; ns = Math.min(1, s * 1.18); }
+    nl = Math.max(0, Math.min(1, nl));
+    const c = (1 - Math.abs(2*nl - 1)) * ns, x = c * (1 - Math.abs(((h/60)%2) - 1)), mm2 = nl - c/2;
+    let r2, g2, b2; if(h < 60){ r2 = c; g2 = x; b2 = 0; } else if(h < 120){ r2 = x; g2 = c; b2 = 0; } else if(h < 180){ r2 = 0; g2 = c; b2 = x; } else if(h < 240){ r2 = 0; g2 = x; b2 = c; } else if(h < 300){ r2 = x; g2 = 0; b2 = c; } else { r2 = c; g2 = 0; b2 = x; }
+    return rgbToHex((r2 + mm2) * 255, (g2 + mm2) * 255, (b2 + mm2) * 255);
+  };
   for(const mt of chosen){
     const name = mt.name;
     const after = work.slice(mt.i + name.length, mt.i + name.length + 14);
-    const before = work.slice(Math.max(0, mt.i - 7), mt.i);
-    if(/^\s+(background|bg)\b/.test(after) || /\bon\s(a\s)?$/.test(before)){
-      if(!bgColor){ bgColor = COLOR_WORDS[name]; chips.push("Background: " + name); }
+    const before = work.slice(Math.max(0, mt.i - 12), mt.i);
+    let hexVal = COLOR_WORDS[name];
+    const pm = before.match(/(dark|deep|light|pale|pastel|soft|bright)\s+$/);
+    if(pm){
+      hexVal = shadeAdj(hexVal, pm[1]);
+      work = work.slice(0, mt.i - pm[0].length) + " ".repeat(pm[0].length) + work.slice(mt.i);
     }
-    else if(!textColor){ textColor = COLOR_WORDS[name]; chips.push("Colour: " + name); }
-    else if(!accent){ accent = COLOR_WORDS[name]; chips.push("Accent: " + name); }
+    if(/^\s+(background|bg)\b/.test(after) || /\bon\s(a\s)?$/.test(before)){
+      if(!bgColor){ bgColor = hexVal; chips.push("Background: " + (pm ? pm[1] + " " : "") + name); }
+    }
+    else if(!textColor){ textColor = hexVal; chips.push("Colour: " + (pm ? pm[1] + " " : "") + name); }
+    else if(!accent){ accent = hexVal; chips.push("Accent: " + (pm ? pm[1] + " " : "") + name); }
     work = work.slice(0, mt.i) + " ".repeat(name.length) + work.slice(mt.i + name.length);
   }
   if(bgColor && !bgMode) bgMode = "solid";
+  /* render-level enforcement of the negation pass: an excluded colour is
+     dropped from every role it could have reached, "no background" means
+     transparent, "no gradient" cancels a radial background */
+  if(excludedColors.length){
+    const rgbD = (a, b) => { const A = hexToRgb(a), B = hexToRgb(b); return Math.hypot(A.r - B.r, A.g - B.g, A.b - B.b); };
+    const isEx = hx => hx && excludedColors.some(x => rgbD(hx, x) < 48);
+    if(isEx(textColor)) textColor = null;
+    if(isEx(accent)) accent = null;
+    if(isEx(bgColor)) bgColor = null;
+  }
+  if(noBackground && !bgColor) bgMode = "transparent";
+  if(noGradient && bgMode === "radial") bgMode = null;
   // "size" is structural (the artboard is fixed) — consume label + dimension.
   work = work.replace(/\bsize\s*[:\-–]?\s*(?:\d+\s*(?:[x×]\s*\d+)?\s*(?:px|mm|cm|in|inches)?)?/g, " ");
   // Leftovers: descriptive words become Theme words (they feed the metadata
@@ -1347,7 +1418,7 @@ function parsePrompt(raw){
     if(INSTR_WORDS.has(tok) || /^\d/.test(tok)){ if(!seen.has(tok)){ seen.add(tok); unknown.push(tok); } continue; }
     if(!seenT.has(tok)){ seenT.add(tok); theme.push(tok); }
   }
-  return { main, sub, treatment, fam, textColor, accent, bgColor, bgMode, spacing, archWord, shadowDepth, chips, unknown, theme };
+  return { main, sub, treatment, fam, textColor, accent, bgColor, bgMode, spacing, archWord, shadowDepth, chips, unknown, theme, excludedColors, noShadow, noGradient, noBackground };
 }
 function renderChips(r){
   const box = $("parseChips");
@@ -1370,12 +1441,16 @@ async function applyPrompt(){
   state.theme = r.theme || [];
   if(r.main) $("mainText").value = r.main;
   if(r.sub) $("subText").value = r.sub;
+  /* a prompt that names a NEW main text starts a new design: the previous
+     design's tagline must not bleed into it */
+  else if(r.main) $("subText").value = "";
   const treat = r.treatment || state.treatment;
   const spec = {};
   if(r.textColor){ spec.color = r.textColor; $("textColor").value = r.textColor; $("textHex").value = r.textColor; }
   if(r.accent) spec.accent = r.accent;
   if(r.bgColor){ state.bg.color = r.bgColor; $("bgColor").value = r.bgColor; $("bgHex").value = r.bgColor; }
   if(r.bgMode) state.bg.mode = r.bgMode;
+  if(r.noGradient && state.bg.mode === "radial") state.bg.mode = "solid";
   try{
     await applyDesign(treat, { keepEdits: true, spec });
     const m = mainLayer();
@@ -1389,6 +1464,7 @@ async function applyPrompt(){
       }
       if(r.spacing === "wide") m.spacing = Math.max(m.spacing, m.size * 0.28);
       if(r.spacing === "tight") m.spacing = Math.min(m.spacing, -m.size * 0.01);
+      if(r.noShadow && m.effect === "shadow3d") m.effect = "flat";
       if(r.shadowDepth != null && m.effect === "shadow3d") m.shadowDepth = r.shadowDepth;
       if(r.archWord && treat !== "vintage" && m.arch === 0) m.arch = 0.6;
       if(treat === "neon" && state.bg.mode === "transparent"){ state.bg.mode = "solid"; state.bg.color = "#10142b"; $("bgColor").value = "#10142b"; $("bgHex").value = "#10142b"; }
