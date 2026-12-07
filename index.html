@@ -83,6 +83,14 @@
       .parse-chips.show{ display:flex; }
       .parse-chips .chip{ font-size:11.5px; font-weight:600; padding:4px 10px; border-radius:999px; border:1px solid var(--dark); color:var(--ink); background:var(--panel-2); }
       .parse-chips .chip.unknown{ border-color:#b3543f; color:#b3402a; background:rgba(179,84,63,.10); }
+      .parse-chips .chip.theme{ border-style:dashed; border-color:var(--faint); color:var(--muted); background:var(--panel); }
+      .font-results{ margin-top:8px; max-height:264px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+      .font-results button{ display:flex; align-items:baseline; gap:10px; width:100%; text-align:left; padding:8px 12px; border-bottom:1px solid var(--line-soft); min-height:44px; }
+      .font-results button:last-child{ border-bottom:none; }
+      .font-results button:hover{ background:var(--panel-2); }
+      .font-results .fr-ag{ font-size:19px; line-height:1.2; color:var(--ink); white-space:nowrap; }
+      .font-results .fr-name{ font-size:12px; color:var(--muted); font-weight:600; }
+      .font-results .fr-none{ padding:10px 12px; color:var(--muted); font-size:12.5px; }
       .parse-chips .chip-label{ font-size:11px; color:var(--faint); align-self:center; margin-right:2px; }
       .stage{ min-width:0; display:flex; flex-direction:column; align-items:center; overflow-y:auto; max-height:calc(100vh - 105px); padding:4px 6px 10px; }
       .stage-head{ width:100%; max-width:900px; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:baseline; margin-bottom:10px; }
@@ -130,12 +138,13 @@
       .treat-grid button{ border:1px solid var(--line); border-radius:8px; background:var(--panel); min-height:40px; padding:7px 8px; font-weight:600; font-size:12.5px; color:var(--muted); }
       .treat-grid button:hover{ color:var(--ink); border-color:var(--faint); }
       .treat-grid button[aria-pressed="true"]{ background:var(--dark); color:#fff; border-color:var(--dark); }
-      @media (max-width:1180px){ .workbench{ grid-template-columns:272px minmax(0,1fr) 272px; } }
-      @media (max-width:900px){
+      @media (max-width:1280px){
         .workbench{ grid-template-columns:1fr; }
         .stage{ order:-1; max-height:none; overflow:visible; }
         .inspector, .rightpanel{ max-height:none; overflow:visible; }
-        .canvas-wrap{ width:100%; }
+        .canvas-wrap{ width:min(100%, 720px); }
+      }
+      @media (max-width:900px){
         .tb-sub{ display:none; }
         .tb-chip{ display:none; }
       }
@@ -189,6 +198,12 @@
           <h2 id="h-font">Font <span class="hint" id="fontState">loading…</span></h2>
           <div class="font-grid" id="fontGrid"></div>
           <div class="field" style="margin-top:12px">
+            <label for="fontSearch">Search all Google Fonts <span class="hint" id="gfCount"></span></label>
+            <input type="text" id="fontSearch" placeholder="Search the full catalogue — e.g. Rubik, Caveat, Space Grotesk…" autocomplete="off" spellcheck="false" />
+            <div class="font-results" id="fontResults" hidden></div>
+            <p class="export-note" id="gfNote">The eight favourites above are instant. The full Google Fonts catalogue (1,900+ families) loads on demand: pick any family and its TTF is fetched for outlining. If a family genuinely cannot be outlined, that is stated here — it is never silently swapped for another font.</p>
+          </div>
+          <div class="field" style="margin-top:12px">
             <label>Weight</label>
             <div class="seg" id="weightSeg" role="group" aria-label="Font weight"></div>
           </div>
@@ -234,27 +249,38 @@
           <div id="layerProps">
             <div class="ctl">
               <div class="ctl-head"><label for="pSize">Size</label><output id="pSizeOut">—</output></div>
-              <input type="range" id="pSize" min="20" max="900" step="2" value="300" />
+              <input type="range" id="pSize" min="4" max="2000" step="2" value="300" />
             </div>
             <div class="ctl" data-textonly>
               <div class="ctl-head"><label for="pSpacing">Letter spacing</label><output id="pSpacingOut">—</output></div>
-              <input type="range" id="pSpacing" min="-20" max="220" step="2" value="0" />
+              <input type="range" id="pSpacing" min="-200" max="1000" step="2" value="0" />
             </div>
             <div class="ctl" data-textonly>
               <div class="ctl-head"><label for="pLineHeight">Line height</label><output id="pLineHeightOut">—</output></div>
-              <input type="range" id="pLineHeight" min="70" max="200" step="5" value="110" />
+              <input type="range" id="pLineHeight" min="50" max="300" step="5" value="110" />
             </div>
             <div class="ctl" data-textonly>
               <div class="ctl-head"><label for="pArch">Arch curve</label><output id="pArchOut">—</output></div>
-              <input type="range" id="pArch" min="-80" max="80" step="2" value="0" />
+              <input type="range" id="pArch" min="-100" max="100" step="2" value="0" />
+            </div>
+            <div class="ctl" data-shadowonly>
+              <div class="ctl-head"><label for="pShadowDepth">Shadow depth</label><output id="pShadowDepthOut">—</output></div>
+              <input type="range" id="pShadowDepth" min="0" max="100" step="1" value="13" />
+            </div>
+            <div class="field" data-shadowonly>
+              <label>Shadow colour</label>
+              <div class="color-row">
+                <input type="color" id="pShadowColor" value="#0d2013" aria-label="Shadow colour" />
+                <input type="text" id="pShadowHex" value="#0d2013" aria-label="Shadow colour hex" spellcheck="false" />
+              </div>
             </div>
             <div class="ctl">
               <div class="ctl-head"><label for="pRot">Rotation</label><output id="pRotOut">—</output></div>
-              <input type="range" id="pRot" min="-45" max="45" step="1" value="0" />
+              <input type="range" id="pRot" min="-180" max="180" step="1" value="0" />
             </div>
             <div class="ctl">
               <div class="ctl-head"><label for="pOpacity">Opacity</label><output id="pOpacityOut">—</output></div>
-              <input type="range" id="pOpacity" min="10" max="100" step="5" value="100" />
+              <input type="range" id="pOpacity" min="0" max="100" step="1" value="100" />
             </div>
             <div class="field">
               <label>Layer colour</label>
@@ -393,14 +419,80 @@ const FONT_DEFS = [
 ];
 const fontCache = {};
 const uploadFonts = [];
+const gfFonts = [];           // catalogue families the user has picked (runtime-registered)
+let GF_CATALOG = null;        // familyMetadataList from fonts.google.com/metadata/fonts
+let gfLoading = null;
 function fontKey(famId, weight){ return famId + "|" + weight; }
-function fontDef(famId){ return FONT_DEFS.find(f => f.id === famId) || uploadFonts.find(f => f.id === famId) || FONT_DEFS[0]; }
+function fontDef(famId){ return FONT_DEFS.find(f => f.id === famId) || gfFonts.find(f => f.id === famId) || uploadFonts.find(f => f.id === famId) || FONT_DEFS[0]; }
+function gfSlug(name){ return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-"); }
+function registerGfFont(entry){
+  const id = "gf:" + gfSlug(entry.family);
+  if(!gfFonts.find(f => f.id === id)){
+    const weights = {};
+    for(const k of Object.keys(entry.fonts || {})){
+      weights[k === "regular" ? "400" : k === "italic" ? "400i" : k] = true;
+    }
+    if(!Object.keys(weights).length) weights[400] = true;
+    gfFonts.push({ id, name: entry.family, gf: true, weights });
+  }
+  return id;
+}
+function gfFindInText(text){
+  if(!GF_CATALOG) return null;
+  const t = " " + String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+  let best = null;
+  for(const e of GF_CATALOG){
+    const n = e.family.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if(n && t.includes(" " + n + " ") && (!best || n.length > best.family.length)) best = e;
+  }
+  return best;
+}
+async function loadCatalog(){
+  if(GF_CATALOG) return GF_CATALOG;
+  const res = await fetch("https://fonts.google.com/metadata/fonts");
+  if(!res.ok) throw new Error("Font catalogue could not be loaded (" + res.status + ").");
+  let txt = await res.text();
+  txt = txt.slice(txt.indexOf("{"));   // strip any anti-XSSI prefix
+  const data = JSON.parse(txt);
+  GF_CATALOG = data.familyMetadataList || [];
+  return GF_CATALOG;
+}
+const GF_WEIGHT_NAMES = { 100:"Thin", 200:"ExtraLight", 300:"Light", 400:"Regular", 500:"Medium", 600:"SemiBold", 700:"Bold", 800:"ExtraBold", 900:"Black" };
+function gfFileName(def, weight){
+  const italic = /i$/.test(String(weight));
+  const w = parseInt(weight, 10) || 400;
+  const base = def.name.replace(/\s+/g, "") + "_" + w + (GF_WEIGHT_NAMES[w] || "Regular");
+  return italic ? base + "_Italic.ttf" : base + ".ttf";
+}
+/* Route A: @expo-google-fonts static TTF on jsDelivr (same pattern as the
+   favourites). Route B: the google/fonts repo variable TTF via jsDelivr's
+   GitHub mirror — opentype.js reads its default instance. If both fail the
+   caller gets a plain error; nothing is ever substituted silently. */
+async function fetchGfTTF(def, weight){
+  try{
+    const res = await fetch(FONT_CDN + gfSlug(def.name) + "/" + gfFileName(def, weight));
+    if(res.ok) return { buf: await res.arrayBuffer(), route: "expo" };
+  }catch(e){ /* fall through to route B */ }
+  const folder = def.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const base = def.name.replace(/\s+/g, "");
+  const italic = /i$/.test(String(weight));
+  const url = "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/" + folder + "/" + encodeURIComponent(base + (italic ? "-Italic" : "") + "[wght].ttf");
+  try{
+    const res = await fetch(url);
+    if(res.ok) return { buf: await res.arrayBuffer(), route: "ghvar" };
+  }catch(e){ /* fall through to the plain error */ }
+  throw new Error(def.name + " could not be fetched as a TTF for outlining from any route. It cannot be used for export — pick another family or upload its .ttf/.otf file.");
+}
 async function loadFont(famId, weight){
   const key = fontKey(famId, weight);
   if(fontCache[key]) return fontCache[key];
   if(typeof opentype === "undefined") throw new Error("Outline library (opentype.js) could not load — check your connection.");
   const def = fontDef(famId);
-  let buf = def.buffer || null;
+  let buf = def.buffer || null, route = def.buffer ? "upload" : "expo";
+  if(!buf && def.gf){
+    const got = await fetchGfTTF(def, weight);
+    buf = got.buf; route = got.route;
+  }
   if(!buf){
     const file = def.weights[weight] || def.weights[Object.keys(def.weights)[0]];
     const res = await fetch(FONT_CDN + def.pkg + "/" + file);
@@ -415,7 +507,7 @@ async function loadFont(famId, weight){
     const face = new FontFace(def.name + " " + weight, buf);
     await face.load(); document.fonts.add(face); faceOk = true;
   }catch(e){ /* picker preview falls back; outlines unaffected */ }
-  fontCache[key] = { ot, faceOk };
+  fontCache[key] = { ot, faceOk, route };
   return fontCache[key];
 }
 function getOT(famId, weight){ const c = fontCache[fontKey(famId, weight)]; return c ? c.ot : null; }
@@ -431,11 +523,12 @@ const state = {
   selectedId: null,
   format: "svg",
   mainFont: { fam:"playfair", weight:700 },
+  theme: [],
 };
 function L_text(id, name, text, o){
   return Object.assign({ id, kind:"text", name, text, fam: state.mainFont.fam, weight: state.mainFont.weight,
     size:300, x:1000, y:1000, rotation:0, spacing:0, lineHeight:1.1, arch:0, upper:false,
-    color:"#e8b33c", opacity:1, visible:true, effect:"flat", shadowColor:"#0d2013" }, o || {});
+    color:"#e8b33c", opacity:1, visible:true, effect:"flat", shadowColor:"#0d2013", shadowDepth:0.13 }, o || {});
 }
 function L_rule(id, name, o){
   return Object.assign({ id, kind:"rule", name, width:520, thickness:10, x:1000, y:1000, rotation:0, color:"#e8b33c", opacity:1, visible:true }, o || {});
@@ -543,7 +636,7 @@ function layoutTextItems(layer, font){
   if(layer.effect === "outline"){
     items = [{ cmds, fill:null, stroke:layer.color, sw:Math.max(2.5, size*0.03), opacity:op }];
   } else if(layer.effect === "shadow3d"){
-    const steps = 16, depth = size * 0.13, dx = depth * 0.62, dy = depth * 0.78;
+    const steps = 16, depth = size * (layer.shadowDepth != null ? layer.shadowDepth : 0.13), dx = depth * 0.62, dy = depth * 0.78;
     for(let i = steps; i >= 1; i--){
       items.push({ cmds: xformCmds(cmds, matT(dx*i/steps, dy*i/steps)), fill: layer.shadowColor, opacity: op });
     }
@@ -944,7 +1037,7 @@ function buildLayers(treat, spec){
   // Main layer keeps the user-chosen font when the treatment has no strong voice:
   return layers;
 }
-const EDIT_KEYS = ["x","y","size","color","opacity","rotation","spacing","lineHeight","arch","visible","effect","shadowColor","fam","weight","width","thickness","upper"];
+const EDIT_KEYS = ["x","y","size","color","opacity","rotation","spacing","lineHeight","arch","visible","effect","shadowColor","shadowDepth","fam","weight","width","thickness","upper"];
 function captureEdits(){
   const map = {};
   for(const l of state.layers){
@@ -980,7 +1073,17 @@ async function applyDesign(treat, opts){
   let layers = buildLayers(treat, spec);
   if(opts.keepEdits){
     const edits = captureEdits();
-    for(const l of layers) if(edits[l.id]) Object.assign(l, edits[l.id]);
+    // An explicitly specified colour (e.g. from a prompt) wins over the
+    // preserved per-layer colours — otherwise a new prompt could never
+    // recolour a design that already exists.
+    const specWins = new Set();
+    if(opts.spec && opts.spec.color) specWins.add("color");
+    if(opts.spec && (opts.spec.color || opts.spec.accent)) specWins.add("shadowColor");
+    for(const l of layers) if(edits[l.id]){
+      const e = {};
+      for(const k of Object.keys(edits[l.id])) if(!specWins.has(k)) e[k] = edits[l.id][k];
+      Object.assign(l, e);
+    }
   }
   state.layers = layers;
   state.treatment = treat;
@@ -996,20 +1099,42 @@ async function applyDesign(treat, opts){
 }
 
 /* ================= Prompt parser (deterministic, local) ================= */
-const FILLER = new Set(["a","an","the","design","poster","typography","type","with","and","make","create","style","styled","please","for","of","in","on","bg","background","art","print","my","me","give","show","sign","quote","graphic","vector","words","word","letters","letter","text","look","looks","using","use","color","colour","colors","colours","it","its","this","that"]);
+const FILLER = new Set(["a","an","the","design","poster","typography","type","with","and","make","create","style","styled","please","for","of","in","on","bg","background","art","print","my","me","give","show","sign","quote","graphic","vector","words","word","letters","letter","text","look","looks","using","use","color","colour","colors","colours","it","its","this","that","theme","themed"]);
 function normS(s){ return String(s).toLowerCase().replace(/\s+/g, " "); }
 function parsePrompt(raw){
   const chips = [], unknown = [];
   let work = " " + normS(raw) + " ";
   let main = null, sub = null, treatment = null, fam = null;
-  let textColor = null, accent = null, bgColor = null, bgMode = null, spacing = null, archWord = false;
+  let textColor = null, accent = null, bgColor = null, bgMode = null, spacing = null, archWord = false, shadowDepth = null;
   const cut = (frag) => { if(frag) work = work.replace(normS(frag), " "); };
   // Quoted text (case preserved from the original)
-  const q = raw.match(/"([^"]{1,80})"/) || raw.match(/'([^']{1,80})'/) || raw.match(/“([^”]{1,80})”/);
+  const q = raw.match(/"([^"]{1,240})"/) || raw.match(/'([^']{1,240})'/) || raw.match(/“([^”]{1,240})”/);
   if(q){ main = q[1].trim(); chips.push('Text: "' + main + '"'); cut(q[0]); }
-  // tagline: / subtitle:
-  const tg = raw.match(/(?:tagline|subtitle)\s*:\s*([^\n]+)$/i);
-  if(tg && !main || tg && main){ if(tg){ sub = tg[1].trim().replace(/\.$/, ""); chips.push('Tagline: "' + sub + '"'); cut(tg[0]); } }
+  // Structural labels — "main text X", "sub tagline: Y", "headline X".
+  // The value runs to the next segment break, the next label, a hex colour
+  // or a known font name, so it never swallows the rest of the prompt.
+  const LABEL_STOP = /[,|;\n]|#[0-9a-f]{3,6}\b|\b(?:main\s+text|sub\s+text|sub\s+tagline)\b|\b(?:tagline|subtitle|subheading|headline|title|font|style|background|colour|color|size|subtext)\s*[:\-–]|\b(?:pacifico|montserrat|playfair|bebas|anton|oswald|lora|dancing)\b/i;
+  const captureValue = from => {
+    const rest = raw.slice(from);
+    const qm = rest.match(/^\s*[""“]([^""”]{1,240})[""”]/);
+    if(qm) return { value: qm[1].trim(), span: qm[0] };
+    const sm = rest.search(LABEL_STOP);
+    const v = sm === -1 ? rest : rest.slice(0, sm);
+    return { value: v.trim().replace(/[\s.\-–]+$/, ""), span: v };
+  };
+  const tryLabel = (re, key) => {
+    const m = raw.match(re);
+    if(!m) return;
+    const cap = captureValue(m.index + m[0].length);
+    if(cap.value){
+      if(key === "main" && !main){ main = cap.value; chips.push('Text: "' + main + '"'); }
+      if(key === "sub" && !sub){ sub = cap.value; chips.push('Tagline: "' + sub + '"'); }
+    }
+    cut(m[0]);
+    if(cap.span) cut(cap.span);
+  };
+  tryLabel(/\b(?:main\s+text|headline|title)\s*[:\-–]?\s*/i, "main");
+  tryLabel(/\b(?:sub\s+text|subtext|sub\s+tagline|tagline|subtitle|subheading|sub)\s*[:\-–]?\s*/i, "sub");
   // text: / saying: / quote:
   if(!main){
     const tm = raw.match(/(?:text|saying)\s*:\s*([^\n]+)$/i);
@@ -1032,6 +1157,7 @@ function parsePrompt(raw){
   }
   // Hex colours — first is text colour unless it follows "background"
   const hexRe = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
+  const hexLabelSpans = [];
   let hm;
   while((hm = hexRe.exec(work)) !== null){
     const hex = normHex(hm[0]); if(!hex) continue;
@@ -1039,8 +1165,31 @@ function parsePrompt(raw){
     if(/background|bg\s*$/.test(before) && !bgColor){ bgColor = hex; chips.push("Background: " + hex + " (exact)"); }
     else if(!textColor){ textColor = hex; chips.push("Colour: " + hex + " (exact)"); }
     else if(!accent){ accent = hex; chips.push("Accent: " + hex); }
+    // A colour word directly before the hex ("gold #D4AF37") names THIS
+    // colour — blank it so it is not re-read later as a second colour.
+    const tail = before.replace(/[\s:]+$/, "");
+    const stripped = before.length - tail.length;
+    for(const name of Object.keys(COLOR_WORDS).sort((a, b) => b.length - a.length)){
+      if(tail.endsWith(name) && (tail.length === name.length || /[^a-z]/.test(tail.charAt(tail.length - name.length - 1)))){
+        hexLabelSpans.push([hm.index - stripped - name.length, hm.index - stripped]);
+        break;
+      }
+    }
   }
+  for(const [a, b] of hexLabelSpans) work = work.slice(0, a) + " ".repeat(b - a) + work.slice(b);
   work = work.replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi, " ");
+  // Shadow depth words — read before the treatment pass eats "shadow".
+  if(/\bdeep shadow\b|\blong shadow\b|\bhard shadow\b/.test(work)){
+    shadowDepth = 0.26;
+    if(!treatment){ treatment = "shadow3d"; chips.push("Style: " + treatLabel("shadow3d")); }
+    chips.push("Deep shadow");
+    work = work.replace(/\bdeep shadow\b|\blong shadow\b|\bhard shadow\b/g, " ");
+  } else if(/\bsoft shadow\b|\bshort shadow\b|\bsubtle shadow\b/.test(work)){
+    shadowDepth = 0.07;
+    if(!treatment){ treatment = "shadow3d"; chips.push("Style: " + treatLabel("shadow3d")); }
+    chips.push("Soft shadow");
+    work = work.replace(/\bsoft shadow\b|\bshort shadow\b|\bsubtle shadow\b/g, " ");
+  }
   // Treatments (priority order)
   const T = [
     ["vintage", /\bvintage\b|\bbadge\b|\bretro badge\b/],
@@ -1065,6 +1214,29 @@ function parsePrompt(raw){
   const F = [ ["playfair", /\bplayfair\b/], ["montserrat", /\bmontserrat\b/], ["bebas", /\bbebas\b/], ["anton", /\banton\b/],
               ["oswald", /\boswald\b/], ["lora", /\blora\b/], ["pacifico", /\bpacifico\b/], ["dancing", /\bdancing\b/] ];
   for(const [id, re] of F){ if(re.test(work)){ fam = id; chips.push("Font: " + fontDef(id).name); work = work.replace(new RegExp(re.source, "g"), " "); break; } }
+  // "font" as a label ("font: Rubik", "font Rubik") and, once the catalogue
+  // is loaded, ANY Google Fonts family named anywhere in the prompt. The
+  // bare word "font" is structural and is always consumed below.
+  if(!fam && GF_CATALOG){
+    const fl = work.match(/\bfont\s*[:\-–]?\s*([a-z][a-z0-9 ]{1,40})/);
+    if(fl){
+      const hit = gfFindInText(fl[1]);
+      if(hit){
+        fam = registerGfFont(hit); chips.push("Font: " + hit.family);
+        const nm = hit.family.toLowerCase();
+        const ni = work.toLowerCase().indexOf(nm, fl.index);
+        work = ni >= 0 ? work.slice(0, fl.index) + " " + work.slice(ni + nm.length) : work.slice(0, fl.index) + " " + work.slice(fl.index + 4);
+      }
+    }
+  }
+  if(!fam && GF_CATALOG){
+    const hit = gfFindInText(work);
+    if(hit){
+      fam = registerGfFont(hit); chips.push("Font: " + hit.family);
+      work = work.replace(new RegExp("\\b" + hit.family.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "g"), " ");
+    }
+  }
+  work = work.replace(/\bfont\b/g, " ");
   // Letter spacing
   if(/\bwide\b[^.]{0,12}\bspacing\b|\bspaced out\b|\bletter spacing\b/.test(work)){ spacing = "wide"; chips.push("Wide letter spacing"); work = work.replace(/\bwide\b|\bspacing\b|\bspaced out\b|\bletter\b/g, " "); }
   else if(/\btight\b/.test(work)){ spacing = "tight"; chips.push("Tight spacing"); work = work.replace(/\btight\b/g, " "); }
@@ -1100,28 +1272,41 @@ function parsePrompt(raw){
     work = work.slice(0, mt.i) + " ".repeat(name.length) + work.slice(mt.i + name.length);
   }
   if(bgColor && !bgMode) bgMode = "solid";
-  // Leftovers → Not understood
-  const seen = new Set();
+  // "size" is structural (the artboard is fixed) — consume label + dimension.
+  work = work.replace(/\bsize\s*[:\-–]?\s*(?:\d+\s*(?:[x×]\s*\d+)?\s*(?:px|mm|cm|in|inches)?)?/g, " ");
+  // Leftovers: descriptive words become Theme words (they feed the metadata
+  // keywords); only instruction-like words that could not be mapped are
+  // reported as Not understood.
+  const STRUCT_WORDS = new Set(["font", "size"]);
+  const INSTR_WORDS = new Set(["bigger","smaller","larger","px","cm","mm","inch","inches","left","right","center","centre","middle","rotate","rotated","rotation","angle","opacity","transparent","transparency","uppercase","lowercase","capitals","align","alignment","aligned","width","height","border","stroke","spacing","kerning","leading","margin","padding","dpi","resolution","format","svg","eps","png","jpg","jpeg","download","export","file","weight","position","offset","blur"]);
+  const seen = new Set(), seenT = new Set();
+  const theme = [];
   for(const tok of work.split(/[^a-z0-9]+/)){
-    if(!tok || tok.length < 2 || FILLER.has(tok) || seen.has(tok)) continue;
-    seen.add(tok); unknown.push(tok);
+    if(!tok || tok.length < 2 || FILLER.has(tok) || STRUCT_WORDS.has(tok)) continue;
+    if(INSTR_WORDS.has(tok) || /^\d/.test(tok)){ if(!seen.has(tok)){ seen.add(tok); unknown.push(tok); } continue; }
+    if(!seenT.has(tok)){ seenT.add(tok); theme.push(tok); }
   }
-  return { main, sub, treatment, fam, textColor, accent, bgColor, bgMode, spacing, archWord, chips, unknown };
+  return { main, sub, treatment, fam, textColor, accent, bgColor, bgMode, spacing, archWord, shadowDepth, chips, unknown, theme };
 }
 function renderChips(r){
   const box = $("parseChips");
   box.innerHTML = "";
   r.chips.forEach(c => { const s = document.createElement("span"); s.className = "chip"; s.textContent = c; box.appendChild(s); });
+  if(r.theme && r.theme.length){
+    const lab = document.createElement("span"); lab.className = "chip-label"; lab.textContent = "Theme:"; box.appendChild(lab);
+    r.theme.forEach(t => { const s = document.createElement("span"); s.className = "chip theme"; s.textContent = t; box.appendChild(s); });
+  }
   if(r.unknown.length){
     const lab = document.createElement("span"); lab.className = "chip-label"; lab.textContent = "Not understood:"; box.appendChild(lab);
     r.unknown.forEach(u => { const s = document.createElement("span"); s.className = "chip unknown"; s.textContent = u; box.appendChild(s); });
   }
-  box.classList.toggle("show", !!(r.chips.length || r.unknown.length));
+  box.classList.toggle("show", !!(r.chips.length || (r.theme && r.theme.length) || r.unknown.length));
 }
 async function applyPrompt(){
   const raw = $("promptText").value;
   const r = parsePrompt(raw);
   renderChips(r);
+  state.theme = r.theme || [];
   if(r.main) $("mainText").value = r.main;
   if(r.sub) $("subText").value = r.sub;
   const treat = r.treatment || state.treatment;
@@ -1143,6 +1328,7 @@ async function applyPrompt(){
       }
       if(r.spacing === "wide") m.spacing = Math.max(m.spacing, m.size * 0.28);
       if(r.spacing === "tight") m.spacing = Math.min(m.spacing, -m.size * 0.01);
+      if(r.shadowDepth != null && m.effect === "shadow3d") m.shadowDepth = r.shadowDepth;
       if(r.archWord && treat !== "vintage" && m.arch === 0) m.arch = 0.6;
       if(treat === "neon" && state.bg.mode === "transparent"){ state.bg.mode = "solid"; state.bg.color = "#10142b"; $("bgColor").value = "#10142b"; $("bgHex").value = "#10142b"; }
     }
@@ -1177,6 +1363,7 @@ function genMetadata(){
   const push = w => { w = String(w).toLowerCase().trim(); if(w && !kw.includes(w) && kw.length < 45) kw.push(w); };
   push(mainTxt);
   mainTxt.split(/\s+/).forEach(push);
+  (state.theme || []).forEach(push);
   if(subTxt) push(subTxt);
   push(treat); push(treat + " typography"); push(treat + " lettering");
   push(fontName); push(fontName + " font");
@@ -1267,12 +1454,16 @@ function renderProps(){
   if(!l) return;
   const isText = l.kind === "text";
   document.querySelectorAll("[data-textonly]").forEach(el => el.style.display = isText ? "" : "none");
+  document.querySelectorAll("[data-shadowonly]").forEach(el => el.style.display = (isText && l.effect === "shadow3d") ? "" : "none");
   const sizeVal = l.kind === "rule" ? l.width : l.size;
   $("pSize").value = sizeVal; $("pSizeOut").textContent = Math.round(sizeVal);
   if(isText){
     $("pSpacing").value = l.spacing; $("pSpacingOut").textContent = Math.round(l.spacing);
     $("pLineHeight").value = l.lineHeight * 100; $("pLineHeightOut").textContent = Math.round(l.lineHeight * 100) + "%";
     $("pArch").value = l.arch * 100; $("pArchOut").textContent = Math.round(l.arch * 100);
+    const sd = l.shadowDepth != null ? l.shadowDepth : 0.13;
+    $("pShadowDepth").value = Math.round(sd * 100); $("pShadowDepthOut").textContent = Math.round(sd * 100) + "%";
+    $("pShadowColor").value = l.shadowColor; $("pShadowHex").value = l.shadowColor;
   }
   $("pRot").value = l.rotation; $("pRotOut").textContent = Math.round(l.rotation) + "°";
   $("pOpacity").value = l.opacity * 100; $("pOpacityOut").textContent = Math.round(l.opacity * 100) + "%";
@@ -1353,7 +1544,62 @@ function buildFontGrid(){
     grid.appendChild(b);
   };
   FONT_DEFS.forEach(f => addBtn(f.id, f.name));
+  gfFonts.forEach(f => addBtn(f.id, f.name));
   uploadFonts.forEach(f => addBtn(f.id, f.name));
+}
+function ensureCatalog(){
+  if(GF_CATALOG) return Promise.resolve(GF_CATALOG);
+  if(gfLoading) return gfLoading;
+  gfLoading = loadCatalog().then(list => {
+    $("gfCount").textContent = "· " + list.length.toLocaleString("en-US") + " families";
+    return list;
+  }).catch(() => {
+    gfLoading = null;
+    $("gfNote").textContent = "The Google Fonts catalogue could not be loaded (connection?). The favourites above and your own uploads still work.";
+    return null;
+  });
+  return gfLoading;
+}
+function injectCssPreview(names){
+  const href = "https://fonts.googleapis.com/css2?" + names.map(n => "family=" + encodeURIComponent(n).replace(/%20/g, "+")).join("&") + "&display=swap";
+  let link = document.getElementById("gfPreviewCss");
+  if(!link){ link = document.createElement("link"); link.id = "gfPreviewCss"; link.rel = "stylesheet"; document.head.appendChild(link); }
+  link.href = href;
+}
+async function runFontSearch(){
+  const q = $("fontSearch").value.trim().toLowerCase();
+  const box = $("fontResults");
+  if(!q){ box.hidden = true; box.innerHTML = ""; return; }
+  await ensureCatalog();
+  box.innerHTML = "";
+  if(!GF_CATALOG){ box.innerHTML = '<div class="fr-none">Catalogue unavailable — check your connection.</div>'; box.hidden = false; return; }
+  const hits = GF_CATALOG.filter(e => e.family.toLowerCase().includes(q)).slice(0, 24);
+  if(!hits.length){ box.innerHTML = '<div class="fr-none">No Google Fonts family matches that search.</div>'; box.hidden = false; return; }
+  injectCssPreview(hits.map(h => h.family));
+  for(const h of hits){
+    const b = document.createElement("button");
+    b.type = "button";
+    const ag = document.createElement("span"); ag.className = "fr-ag"; ag.textContent = "Ag"; ag.style.fontFamily = "'" + h.family.replace(/'/g, "") + "', sans-serif";
+    const nm = document.createElement("span"); nm.className = "fr-name"; nm.textContent = h.family + (h.category ? " · " + h.category : "");
+    b.appendChild(ag); b.appendChild(nm);
+    b.addEventListener("click", () => pickGfFont(h));
+    box.appendChild(b);
+  }
+  box.hidden = false;
+}
+async function pickGfFont(entry){
+  const id = registerGfFont(entry);
+  buildFontGrid();
+  const def = fontDef(id);
+  const keys = Object.keys(def.weights);
+  const w = keys.includes("400") ? 400 : (isNaN(+keys[0]) ? keys[0] : +keys[0]);
+  $("gfNote").textContent = "Loading " + entry.family + "…";
+  $("fontResults").hidden = true;
+  try{ await loadFont(id, w); }
+  catch(e){ $("gfNote").textContent = e.message; return; }
+  await setMainFont(id, w);
+  const c = fontCache[fontKey(id, w)];
+  $("gfNote").textContent = entry.family + " is loaded and ready to outline" + (c && c.route === "ghvar" ? " (served via the variable-font route — default weight instance)." : ".");
 }
 function buildTreatGrid(){
   const grid = $("treatGrid");
@@ -1394,6 +1640,7 @@ function renderPropsOutputs(l){
     $("pSpacingOut").textContent = Math.round(l.spacing);
     $("pLineHeightOut").textContent = Math.round(l.lineHeight * 100) + "%";
     $("pArchOut").textContent = Math.round(l.arch * 100);
+    if(l.effect === "shadow3d") $("pShadowDepthOut").textContent = Math.round((l.shadowDepth != null ? l.shadowDepth : 0.13) * 100) + "%";
   }
   $("pRotOut").textContent = Math.round(l.rotation) + "°";
   $("pOpacityOut").textContent = Math.round(l.opacity * 100) + "%";
@@ -1430,6 +1677,12 @@ function wire(){
   syncProp($("pArch"), l => { if(l.kind === "text") l.arch = +$("pArch").value / 100; });
   syncProp($("pRot"), l => { l.rotation = +$("pRot").value; });
   syncProp($("pOpacity"), l => { l.opacity = +$("pOpacity").value / 100; });
+  syncProp($("pShadowDepth"), l => { if(l.kind === "text") l.shadowDepth = +$("pShadowDepth").value / 100; });
+  $("pShadowColor").addEventListener("input", () => { const l = selLayer(); if(l){ l.shadowColor = $("pShadowColor").value; $("pShadowHex").value = l.shadowColor; renderStage(); } });
+  $("pShadowHex").addEventListener("change", () => { const l = selLayer(); const h = normHex($("pShadowHex").value); if(l && h){ l.shadowColor = h; $("pShadowColor").value = h; renderStage(); } });
+  let gfTimer = null;
+  $("fontSearch").addEventListener("input", () => { clearTimeout(gfTimer); gfTimer = setTimeout(runFontSearch, 160); });
+  $("fontSearch").addEventListener("focus", () => { ensureCatalog(); if($("fontSearch").value.trim()) runFontSearch(); });
   $("pColor").addEventListener("input", () => { const l = selLayer(); if(l){ l.color = $("pColor").value; $("pHex").value = l.color; renderStage(); renderLayers(); } });
   $("pHex").addEventListener("change", () => { const l = selLayer(); const h = normHex($("pHex").value); if(l && h){ l.color = h; $("pColor").value = h; renderAll(); } });
   $("selDup").addEventListener("click", () => {
@@ -1500,6 +1753,7 @@ function wire(){
 /* ================= Init ================= */
 (async function init(){
   buildFontGrid(); buildTreatGrid(); buildSwatches(); wire();
+  ensureCatalog();   // warm the full Google Fonts catalogue in the background
   try{
     await applyDesign("vintage", {});
     genMetadata();
@@ -1519,7 +1773,7 @@ function wire(){
 })();
 
 /* Test hooks */
-window.__typography = { state, parsePrompt, applyPrompt, applyDesign, buildSVGString, buildEPS, exportPNG, designItems, layoutLayerItems, designBBox, loadFont, fitComposition, genMetadata, kwList };
+window.__typography = { state, parsePrompt, applyPrompt, applyDesign, buildSVGString, buildEPS, exportPNG, designItems, layoutLayerItems, designBBox, loadFont, fitComposition, genMetadata, kwList, registerGfFont, loadCatalog, gfFindInText, fontCache, gfFonts, getCatalog: () => GF_CATALOG, pickGfFont, runFontSearch };
 </script>
 </body>
 </html>
